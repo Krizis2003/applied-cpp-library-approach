@@ -1,22 +1,15 @@
 #include <iostream>
+#include <cassert>
 
-/*
- * Цикл статей: "C++: Техники за пределами прикладного минимума"
- * Часть 1: Сильные типы
- * 
- * Пример 01: Эволюция контроля параметров.
- * 
- * Проблема: double — тип «анонимный». Смысл данных (расстояние/время) 
- * остается слепой зоной для компилятора, что ведет к опечаткам в аргументах.
- */
+// Часть 1. Сильные типы
+// Пример 01: Эволюция контроля параметров функции.
 
-// --- СТАРОЕ API ---
-// Параметры неразличимы для компилятора. Легко перепутать порядок.
+// 1. Старый API (принимающий сырые double):
 constexpr double speed(double distance, double time) {
     return distance / time;
 }
 
-// --- НОВОЕ API (Strong Types) ---
+// 2. Новый API: сильные типы
 struct Meters {
     double value;
 };
@@ -25,49 +18,89 @@ struct Seconds {
     double value;
 };
 
-// Теперь типы несут смысл. Порядок аргументов защищен на уровне компиляции.
+// Теперь типы несут смысл. Порядок аргументов защищён на уровне компиляции.
 [[nodiscard]] constexpr double speed(Meters d, Seconds t) {
     return d.value / t.value;
 }
 
-// --- ОТРИЦАТЕЛЬНЫЙ ПРИМЕР (Иллюзорная защита) ---
-// Если мы добавим неявное приведение, защита исчезнет при наличии старого API.
+// 3. Обёртки с неявным приведением (опасная уступка при рефакторинге):
 struct MetersImplicit {
     double value;
-    constexpr operator double() const { return value; } 
+    constexpr operator double() const { return value; } // Неявное приведение
 };
 
 struct SecondsImplicit {
     double value;
-    constexpr operator double() const { return value; } 
+    constexpr operator double() const { return value; } // Неявное приведение
 };
 
 [[nodiscard]] constexpr double speed(MetersImplicit d, SecondsImplicit t) {
     return d.value / t.value;
 }
 
+// 4. Явное приведение (ключевое слово explicit):
+struct MetersExplicit {
+    double value;
+    constexpr explicit operator double() const { return value; }
+};
+
+struct SecondsExplicit {
+    double value;
+    constexpr explicit operator double() const { return value; }
+};
+
+// Функция из старой части системы, принимающая сырые числа:
+constexpr double speed_legacy(double d, double t) {
+    return d / t;
+}
+
 int main() {
-    // 1. Проблема: Primitive Obsession
+    // 1. Primitive Obsession
     double distance = 100.0;
     double time = 5.0;
     
-    // ОШИБКА ЛОГИКИ: перепутали порядок, но код компилируется (старое API).
+    // Ошибка: перепутали порядок аргументов (а для компилятора всё правильно)
     auto v1 = speed(time, distance); 
-    std::cout << "Raw speed (error): " << v1 << " units/s\n";
+    std::cout << "speed(time, distance): " << v1 << "\n";
 
-    // 2. Решение: Strong Types
-    // speed(Seconds{5.0}, Meters{100.0}); // ОШИБКА КОМПИЛЯЦИИ
-    auto v2 = speed(Meters{100.0}, Seconds{5.0}); // OK
-    std::cout << "Fixed speed: " << v2 << " m/s\n";
+    // 2. Сильные типы
+    // speed(Seconds{5.0}, Meters{100.0}); // Ошибка компиляции: типы не совпадают
+    auto v2 = speed(Meters{100.0}, Seconds{5.0});
+    std::cout << "speed(Meters, Seconds): " << v2 << " m/s\n";
 
-    // 3. Отрицательный пример: Иллюзорная защита
+    // 3. Ловушка неявного приведения:
     MetersImplicit mi{100.0};
     SecondsImplicit si{5.0};
     
-    // ОШИБКА: Перепутали порядок. Из-за неявного приведения компилятор
-    // просто вызовет speed(double, double). Ошибки сборки НЕ БУДЕТ.
-    auto v3 = speed(si, mi); 
-    std::cout << "Phantom protection speed (error): " << v3 << " units/s\n";
+    auto v3 = speed(mi, si); // OK: вызван speed(MetersImplicit, SecondsImplicit)
+    assert(v3 == 20.0);
+
+    // Аргументы перепутаны: оба типа неявно приводятся к double,
+    // поэтому компилятор тихо вызовет старый speed(double, double).
+    auto silent_bug = speed(si, mi);
+    std::cout << "speed(SecondsImplicit, MetersImplicit) тихо вызвал speed(double, double): " 
+              << silent_bug << "\n";
+    assert(silent_bug == 0.05);
+
+    // 4. Явное приведение:
+    MetersExplicit me{100.0};
+    SecondsExplicit se{5.0};
+
+    // speed_legacy(se, me); // Ошибка компиляции: неявное приведение заблокировано!
+
+    // Прямая инициализация вызывает explicit operator автоматически (без static_cast):
+    double raw_d{me}; // OK: сработает explicit operator double()
+    // double copy_d = me; // Ошибка компиляции: explicit operator запрещает copy-initialization!
+    std::cout << "double raw_d{me}: " << raw_d << "\n";
+
+    // Для передачи в старую функцию приходится распаковывать базовый тип явно:
+    auto v4 = speed_legacy(double{me}, double{se});                           // Явный вызов по имени типа
+    auto v5 = speed_legacy(static_cast<double>(me), static_cast<double>(se)); // static_cast
+    auto v6 = speed_legacy(me.value, se.value);                               // Прямой доступ к .value
+
+    std::cout << "speed_legacy(double{me}): " << v4 << "\n";
+    std::cout << "speed_legacy(static_cast): " << v5 << "\n";
+    std::cout << "speed_legacy(.value): " << v6 << "\n";
 
     return 0;
 }

@@ -1,15 +1,9 @@
 #include <iostream>
 #include <functional>
+#include <compare>
 
-/*
- * Цикл статей: "C++: Техники за пределами прикладного минимума"
- * Часть 1: Сильные типы
- * 
- * Пример 03: TypeWrapper - универсальный каркас для сильных типов.
- * 
- * Мы создаем шаблон, который позволяет штамповать сильные типы,
- * не дублируя код операторов вручную.
- */
+// Часть 1. Сильные типы
+// Пример 03: Шаблон TypeWrapper и типы-теги.
 
 template <typename T, typename Tag>
 struct TypeWrapper {
@@ -19,21 +13,31 @@ struct TypeWrapper {
     
     // Явное приведение обратно к базовому типу
     explicit constexpr operator T() const { return value; }
+
+    // C++20: генерирует все 6 операторов сравнения
+    auto operator<=>(const TypeWrapper&) const = default;
 };
 
-// Создание типов через пустые структуры-теги
+// Пустые теги служат маркерами типов:
 struct MetersTag {};
 using Meters = TypeWrapper<double, MetersTag>;
 
 struct SecondsTag {};
 using Seconds = TypeWrapper<double, SecondsTag>;
 
-// Специализация std::hash для бесшовной интеграции в контейнеры
+// Сильный тип над структурой (системы координат, как в статье):
+struct Rect { int x, y, width, height; };
+struct ScreenCoordsTag {};
+using ScreenRect = TypeWrapper<Rect, ScreenCoordsTag>;
+struct ClientCoordsTag {};
+using ClientRect = TypeWrapper<Rect, ClientCoordsTag>;
+
+// Подключение к STL через специализацию std::hash:
 namespace std {
     template <typename T, typename Tag>
     struct hash<TypeWrapper<T, Tag>> {
-        size_t operator()(const TypeWrapper<T, Tag>& w) const {
-            return std::hash<T>{}(static_cast<T>(w));
+        std::size_t operator()(const TypeWrapper<T, Tag>& w) const {
+            return std::hash<T>{}(w.value);
         }
     };
 }
@@ -42,11 +46,20 @@ int main() {
     Meters m{100.0};
     Seconds s{5.0};
 
-    // Безопасное использование через статический каст
+    // if (m == s) {} // Ошибка компиляции: у Meters и Seconds разные теги!
+
+    // Безопасность есть, но удобства мало: нужен каст или .value
     double raw_m = static_cast<double>(m);
     
     std::cout << "Meters: " << raw_m << "\n";
     std::cout << "Hash of Meters: " << std::hash<Meters>{}(m) << "\n";
+
+    // Проверка операторов сравнения (operator<=>):
+    Meters m2{200.0};
+    if (m < m2) {
+        std::cout << "Spaceship operator works: " << static_cast<double>(m) 
+                  << " is less than " << static_cast<double>(m2) << "\n";
+    }
 
     return 0;
 }

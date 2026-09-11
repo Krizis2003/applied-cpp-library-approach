@@ -1,3 +1,6 @@
+// Часть 1. Сильные типы
+// Пример 04: Перегрузка интерфейсов и гибкий порядок параметров.
+
 #include <iostream>
 #include <cassert>
 #include <cmath>
@@ -25,12 +28,13 @@ namespace discount_features {
     void run() {
         Price p{ 1000.0 };
 
-        // Использование перегрузки (1)
+        // Разные варианты скидок:
         auto p1 = discount(p, Percent{ 10.0 });
         auto p2 = discount(p, Rubles{ 150.0 });
 
-        // Использование гибкого порядка (2)
+        // Оба порядка аргументов работают:
         auto p3 = discount(Rubles{ 150.0 }, p);
+        // auto err = discount(Percent{10.0}, p); // Ошибка компиляции: для Percent обратный порядок не объявлен!
 
         std::cout << "[04] Percent discount: " << p1.value << "\n";
         std::cout << "[04] Rubles discount: " << p2.value << "\n";

@@ -1,32 +1,48 @@
+// Часть 1. Сильные типы
+// Пример 06: Parameter Object и обозначенные инициализаторы (C++20).
+
 #include <iostream>
 #include <cassert>
 
-namespace parameter_object {
+namespace ui {
 
-    // Паттерн Parameter Object через агрегат C++20
-    struct SpeedParams {
-        double distance;
-        double time;
+    struct WindowConfig {
+        double x{0.0};
+        double y{0.0};
+        double width{800.0};
+        double height{600.0};
+        double opacity{1.0};
+        bool visible{true};
     };
 
-    double speed(SpeedParams p) {
-        return p.distance / p.time;
+    // Внутри функции поля остаются обычными double
+    void create_window(WindowConfig config) {
+        // Проверка входных параметров:
+        assert(config.width > 0);
+        assert(config.height > 0);
+        assert(config.opacity >= 0.0 && config.opacity <= 1.0);
+
+        std::cout << "Window created at (" << config.x << ", " << config.y 
+                  << ") size " << config.width << "x" << config.height 
+                  << " opacity: " << config.opacity << "\n";
     }
 
-    void run() {
-        // Designated init (C++20): наглядно и безопасно на границе вызова
-        auto v = speed({.distance = 100.0, .time = 5.0});
-        
-        std::cout << "[06] Speed from Parameter Object: " << v << "\n";
-        assert(v == 20.0);
-
-        // Ограничение: внутри функции p.distance и p.time - это обычные double.
-        // Мы все еще можем ошибиться в реализации: return p.time / p.distance;
-        // Сильные типы в этом плане дают более глубокую защиту.
-    }
-
-} // namespace parameter_object
+} // namespace ui
 
 int main() {
-    parameter_object::run();
+    using namespace ui;
+
+    // Вызов стал наглядным и безопасным:
+    create_window({
+        .x = 100.0, 
+        .y = 150.0, 
+        .width = 1024.0, 
+        .height = 768.0, 
+        .opacity = 0.85
+    });
+
+    // create_window({ .height = 768.0, .width = 1024.0 }); 
+    // Ошибка компиляции C++20: нарушен порядок полей при инициализации!
+
+    return 0;
 }

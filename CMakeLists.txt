@@ -5,6 +5,8 @@ project(applied_cpp_library_approach)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+enable_testing()
+
 # Подключаем части серии по мере готовности
 add_subdirectory(01_strong_types)
 
