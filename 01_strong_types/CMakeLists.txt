@@ -4,6 +4,8 @@ project(strong_types_examples CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+include_directories(include)
+
 enable_testing()
 
 function(add_example NAME SOURCE)

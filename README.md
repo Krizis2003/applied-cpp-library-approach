@@ -13,14 +13,14 @@
 | 03 | Точки кастомизации (ADL, CPO и `tag_invoke`) | (в процессе) | |
 | 04 | Type Traits | (в процессе) | |
 
----
+## Сборка и запуск
 
 ## Как собрать и проверить все примеры
 
 Для сборки всех частей цикла и запуска проверок используйте CMake и CTest из корня проекта:
 
 ```bash
-cmake -S . -B build
+cmake -B build
 cmake --build build
 ctest --test-dir build --output-on-failure
 ```
